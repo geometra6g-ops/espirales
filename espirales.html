@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atlas de Espirales · Visualización interactiva</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:        #0e1116;
+    --bg-2:      #161a22;
+    --panel:     #1a1f2a;
+    --line-grid: #1f2a3a;
+    --ink:       #e8e2d0;
+    --ink-dim:   #9aa4b6;
+    --accent:    #e8b75a;    /* dorado cálido */
+    --accent-2:  #6cb6ff;    /* azul técnico */
+    --magenta:   #ff5e8a;
+    --green:     #6fd49a;
+    --rule:      #2a3142;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--ink);font-family:'Inter',sans-serif;-webkit-font-smoothing:antialiased}
+  body{
+    background:
+      radial-gradient(ellipse at top left, #18202c 0%, transparent 60%),
+      radial-gradient(ellipse at bottom right, #1a1410 0%, transparent 60%),
+      var(--bg);
+    min-height:100vh;
+    padding:24px;
+  }
+  .wrap{max-width:1400px;margin:0 auto}
+  header{
+    border-bottom:1px solid var(--rule);
+    padding-bottom:18px;
+    margin-bottom:24px;
+    display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  }
+  h1{
+    font-family:'Cormorant Garamond',serif;
+    font-weight:600;
+    font-size:clamp(28px,4vw,44px);
+    letter-spacing:-0.01em;
+    color:var(--ink);
+  }
+  h1 em{color:var(--accent);font-style:italic;font-weight:400}
+  .subtitle{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.18em;
+    color:var(--ink-dim);
+  }
+  .tabs{
+    display:flex;flex-wrap:wrap;gap:2px;
+    border:1px solid var(--rule);
+    background:var(--bg-2);
+    padding:4px;
+    border-radius:2px;
+    margin-bottom:20px;
+  }
+  .tab{
+    flex:1;min-width:140px;
+    padding:12px 14px;
+    background:transparent;border:none;
+    color:var(--ink-dim);
+    font-family:'Inter',sans-serif;font-weight:500;font-size:13px;
+    cursor:pointer;
+    transition:all .2s ease;
+    letter-spacing:0.02em;
+    border-radius:2px;
+    position:relative;
+  }
+  .tab:hover{color:var(--ink);background:rgba(255,255,255,0.03)}
+  .tab.active{
+    background:var(--panel);
+    color:var(--accent);
+  }
+  .tab.active::before{
+    content:"";position:absolute;left:14px;right:14px;bottom:6px;height:1px;background:var(--accent);
+  }
+  .tab .num{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    opacity:0.6;
+    margin-right:6px;
+  }
+
+  .stage{
+    display:grid;
+    grid-template-columns:1fr 340px;
+    gap:20px;
+  }
+  @media(max-width:920px){.stage{grid-template-columns:1fr}}
+
+  .canvas-card{
+    background:var(--panel);
+    border:1px solid var(--rule);
+    border-radius:2px;
+    padding:20px;
+    position:relative;
+    overflow:hidden;
+  }
+  .canvas-card::before{
+    content:"";position:absolute;top:0;left:0;right:0;height:1px;
+    background:linear-gradient(90deg,transparent,var(--accent),transparent);
+    opacity:0.4;
+  }
+  .canvas-meta{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-bottom:14px;
+    padding-bottom:12px;
+    border-bottom:1px dashed var(--rule);
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--ink-dim);
+  }
+  .canvas-meta .eq{color:var(--accent);font-size:13px}
+  canvas{
+    display:block;
+    width:100%;
+    height:auto;
+    aspect-ratio:1/1;
+    background:
+      linear-gradient(var(--line-grid) 1px, transparent 1px) 0 0 / 40px 40px,
+      linear-gradient(90deg, var(--line-grid) 1px, transparent 1px) 0 0 / 40px 40px,
+      radial-gradient(circle at center, #11151c 0%, #0a0d12 100%);
+    border-radius:2px;
+  }
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--rule);
+    border-radius:2px;
+    padding:20px;
+  }
+  .panel h2{
+    font-family:'Cormorant Garamond',serif;
+    font-weight:600;
+    font-size:22px;
+    margin-bottom:4px;
+    color:var(--ink);
+  }
+  .panel .kicker{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:0.2em;
+    color:var(--accent);
+    margin-bottom:14px;
+  }
+  .panel p.desc{
+    font-size:13.5px;
+    line-height:1.6;
+    color:var(--ink-dim);
+    margin-bottom:18px;
+  }
+  .panel p.desc strong{color:var(--ink);font-weight:500}
+
+  .ctrl{margin-bottom:16px}
+  .ctrl label{
+    display:flex;justify-content:space-between;align-items:baseline;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--ink-dim);
+    margin-bottom:6px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+  }
+  .ctrl .val{color:var(--accent);font-size:12px}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;
+    width:100%;height:2px;
+    background:var(--rule);
+    border-radius:1px;
+    outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;
+    width:14px;height:14px;border-radius:50%;
+    background:var(--accent);
+    border:2px solid var(--bg-2);
+    cursor:pointer;
+    box-shadow:0 0 0 1px var(--accent);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:14px;height:14px;border-radius:50%;
+    background:var(--accent);border:2px solid var(--bg-2);cursor:pointer;
+  }
+
+  .btn-row{display:flex;gap:8px;margin-top:14px}
+  .btn{
+    flex:1;
+    padding:10px;
+    background:transparent;
+    border:1px solid var(--rule);
+    color:var(--ink);
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.1em;
+    cursor:pointer;
+    transition:all .2s;
+    border-radius:2px;
+  }
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+  .btn.primary:hover{background:#f0c46c;color:var(--bg)}
+
+  .info{
+    margin-top:18px;
+    padding:14px;
+    background:rgba(232,183,90,0.05);
+    border-left:2px solid var(--accent);
+    font-size:12.5px;
+    line-height:1.55;
+    color:var(--ink-dim);
+  }
+  .info b{color:var(--accent);font-weight:500;font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.1em;display:block;margin-bottom:4px}
+
+  footer{
+    margin-top:30px;padding-top:18px;
+    border-top:1px solid var(--rule);
+    font-family:'JetBrains Mono',monospace;font-size:10px;
+    color:var(--ink-dim);
+    text-align:center;letter-spacing:0.15em;text-transform:uppercase;
+  }
+
+  /* legend for evolvente */
+  .legend{
+    display:flex;gap:14px;flex-wrap:wrap;
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;
+    color:var(--ink-dim);
+    text-transform:uppercase;letter-spacing:0.1em;
+    margin-top:10px;
+  }
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .swatch{width:12px;height:2px;display:inline-block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Atlas de <em>Espirales</em></h1>
+      <div class="subtitle" style="margin-top:6px">Visualización interactiva · Geometría de curvas</div>
+    </div>
+    <div class="subtitle">N°&nbsp;05 · Maximática</div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-id="arquimedes"><span class="num">01</span>Arquímedes</button>
+    <button class="tab" data-id="logaritmica"><span class="num">02</span>Logarítmica</button>
+    <button class="tab" data-id="fermat"><span class="num">03</span>Fermat</button>
+    <button class="tab" data-id="euler"><span class="num">04</span>Euler / Clotoide</button>
+    <button class="tab" data-id="evolvente"><span class="num">05</span>Evolvente</button>
+    <button class="tab" data-id="voluta"><span class="num">06</span>Voluta jónica</button>
+  </nav>
+
+  <section class="stage">
+    <div class="canvas-card">
+      <div class="canvas-meta">
+        <span id="metaName">Espiral de Arquímedes</span>
+        <span class="eq" id="metaEq">r = a + b·θ</span>
+      </div>
+      <canvas id="cv" width="800" height="800"></canvas>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <aside class="panel">
+      <div class="kicker" id="kicker">Curva 01</div>
+      <h2 id="title">Espiral de Arquímedes</h2>
+      <p class="desc" id="desc"></p>
+
+      <div id="controls"></div>
+
+      <div class="btn-row">
+        <button class="btn" id="resetBtn">Reset</button>
+        <button class="btn primary" id="animBtn">▶ Animar</button>
+      </div>
+
+      <div class="info" id="info"></div>
+    </aside>
+  </section>
+
+  <footer>Maximática · 2026 · Trazado vectorial con canvas 2D</footer>
+</div>
+
+<script>
+/* =========================================================
+   ATLAS DE ESPIRALES — render engine
+   ========================================================= */
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+// HiDPI
+function fitCanvas(){
+  const dpr = window.devicePixelRatio || 1;
+  const rect = cv.getBoundingClientRect();
+  cv.width  = rect.width  * dpr;
+  cv.height = rect.height * dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener('resize', ()=>{ fitCanvas(); render(); });
+
+// state
+const state = {
+  current: 'arquimedes',
+  animating: false,
+  progress: 1,        // 0..1 for drawing animation
+  rafId: null,
+};
+
+// per-curve params
+const params = {
+  arquimedes:  { a: 0, b: 4, turns: 6 },
+  logaritmica: { a: 2, b: 0.18, turns: 5 },
+  fermat:      { a: 14, turns: 8, both: 1 },
+  euler:       { A: 80, length: 6 },
+  evolvente:   { R: 60, turns: 4 },
+  voluta:      { ratio: 0.85, quarters: 9 },
+};
+
+// metadata + descriptions
+const META = {
+  arquimedes:{
+    name:'Espiral de Arquímedes',
+    kicker:'Curva 01 · Espiral aritmética',
+    eq:'r = a + b·θ',
+    desc:'La <strong>distancia entre vueltas es constante</strong>. El radio crece linealmente con el ángulo de giro. Se ve como una cuerda enrollada con cuidado o el surco de un disco de vinilo.',
+    info:'<b>Aplicación</b>Surcos de vinilos, antenas planas, mecanismos de compresores scroll. Fue estudiada por Arquímedes en el siglo III a.C.'
+  },
+  logaritmica:{
+    name:'Espiral Logarítmica (Equiangular)',
+    kicker:'Curva 02 · Espiral de la vida',
+    eq:'r = a · e^(b·θ)',
+    desc:'La distancia entre vueltas <strong>aumenta de forma geométrica</strong>. Posee <strong>autosemejanza</strong>: al hacer zoom, la forma se mantiene idéntica. Por eso aparece en la naturaleza.',
+    info:'<b>En la naturaleza</b>Conchas de nautilus, galaxias espirales, ciclones, brazos de tornados. El ángulo entre el radio y la tangente es constante (de ahí "equiangular").'
+  },
+  fermat:{
+    name:'Espiral de Fermat',
+    kicker:'Curva 03 · Espiral parabólica',
+    eq:'r² = a²·θ   ⇒   r = a·√θ',
+    desc:'El radio es <strong>proporcional a la raíz cuadrada</strong> del ángulo. Las vueltas se van apretando hacia afuera. Si se traza para θ positivo y negativo, las dos ramas forman una figura simétrica.',
+    info:'<b>Filotaxis</b>Las semillas del girasol se ubican sobre una espiral de Fermat, con el ángulo áureo (~137.5°) entre semillas consecutivas. Es la disposición más eficiente para empaquetar puntos.'
+  },
+  euler:{
+    name:'Espiral de Euler · Clotoide',
+    kicker:'Curva 04 · Espiral de transición',
+    eq:'κ(s) = s / A²',
+    desc:'Su <strong>curvatura cambia linealmente</strong> con la longitud de arco. Empieza recta (curvatura 0) y se va cerrando progresivamente. Se define con las integrales de Fresnel C(t) y S(t).',
+    info:'<b>Ingeniería vial</b>Es la curva de transición entre un tramo recto y una curva circular en carreteras, autopistas y vías de ferrocarril. Permite que el volante (o el peralte) gire de forma uniforme, sin tirones.'
+  },
+  evolvente:{
+    name:'Evolvente del círculo',
+    kicker:'Curva 05 · Engranajes',
+    eq:'x = R(cosθ + θ·sinθ)\ny = R(sinθ − θ·cosθ)',
+    desc:'Trayectoria del <strong>extremo de un hilo tenso</strong> al desenrollarse de un círculo. A diferencia de Arquímedes, no parte del centro sino de la superficie del círculo base, y se abre más rápido.',
+    info:'<b>Engranajes modernos</b>Casi todos los dientes de engranajes usan perfil de evolvente. Garantiza transmisión de fuerza constante, velocidad angular uniforme y mínima fricción entre dientes.'
+  },
+  voluta:{
+    name:'Voluta jónica',
+    kicker:'Curva 06 · Arquitectura clásica',
+    eq:'arcos de radio rₙ = r·qⁿ',
+    desc:'No es una espiral continua: se construye <strong>con arcos de circunferencia</strong> de radios decrecientes, unidos suavemente. Cada cuarto de vuelta usa un centro distinto (método de los "centros de la voluta").',
+    info:'<b>Dónde aparece</b>Capiteles jónicos griegos, scroll de violines, cellos y contrabajos, motivos ornamentales barrocos. Se traza con regla y compás — por eso pudo difundirse antes del cálculo diferencial.'
+  }
+};
+
+// =========================================================
+// utilidades de dibujo
+// =========================================================
+function clearStage(){
+  const w = cv.clientWidth, h = cv.clientHeight;
+  ctx.clearRect(0,0,w,h);
+}
+function center(){
+  return { x: cv.clientWidth/2, y: cv.clientHeight/2 };
+}
+function drawAxes(){
+  const w = cv.clientWidth, h = cv.clientHeight;
+  const c = center();
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, c.y); ctx.lineTo(w, c.y);
+  ctx.moveTo(c.x, 0); ctx.lineTo(c.x, h);
+  ctx.stroke();
+  // origin dot
+  ctx.fillStyle = 'rgba(232,183,90,0.6)';
+  ctx.beginPath(); ctx.arc(c.x, c.y, 2.5, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+function strokeSpiral(points, color, lineWidth=2){
+  if(points.length<2) return;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 8;
+  ctx.globalAlpha = 0.95;
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for(let i=1;i<points.length;i++){
+    ctx.lineTo(points[i].x, points[i].y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+// =========================================================
+// generadores de puntos
+// =========================================================
+function genArquimedes(){
+  const {a,b,turns} = params.arquimedes;
+  const c = center();
+  const N = Math.floor(2000 * state.progress);
+  const thetaMax = turns * 2 * Math.PI;
+  const pts = [];
+  for(let i=0;i<=N;i++){
+    const t = i / 2000 * thetaMax;
+    const r = a + b * t;
+    pts.push({ x: c.x + r*Math.cos(t), y: c.y + r*Math.sin(t) });
+  }
+  return pts;
+}
+
+function genLogaritmica(){
+  const {a,b,turns} = params.logaritmica;
+  const c = center();
+  const N = Math.floor(2000 * state.progress);
+  const thetaMax = turns * 2 * Math.PI;
+  const pts = [];
+  const maxR = Math.min(cv.clientWidth, cv.clientHeight)*0.45;
+  for(let i=0;i<=N;i++){
+    const t = i / 2000 * thetaMax;
+    const r = a * Math.exp(b * t);
+    if(r > maxR) break;
+    pts.push({ x: c.x + r*Math.cos(t), y: c.y + r*Math.sin(t) });
+  }
+  return pts;
+}
+
+function genFermat(){
+  const {a, turns, both} = params.fermat;
+  const c = center();
+  const N = Math.floor(2000 * state.progress);
+  const thetaMax = turns * 2 * Math.PI;
+  const pts = [];
+  // rama positiva
+  for(let i=0;i<=N;i++){
+    const t = i / 2000 * thetaMax;
+    const r = a * Math.sqrt(t);
+    pts.push({ x: c.x + r*Math.cos(t), y: c.y + r*Math.sin(t) });
+  }
+  // rama negativa (espejo)
+  if(both){
+    pts.push(null);
+    for(let i=0;i<=N;i++){
+      const t = i / 2000 * thetaMax;
+      const r = -a * Math.sqrt(t);
+      pts.push({ x: c.x + r*Math.cos(t), y: c.y + r*Math.sin(t) });
+    }
+  }
+  return pts;
+}
+
+// Integrales de Fresnel por suma trapezoidal
+function genEuler(){
+  const {A, length} = params.euler;
+  const c = center();
+  const N = Math.floor(4000 * state.progress);
+  const maxT = length;
+  const dt = maxT / 4000;
+  const pts = [];
+  let C = 0, S = 0;
+  for(let i=0;i<=N;i++){
+    const t = i*dt;
+    // integrando: cos(πt²/2) y sin(πt²/2)
+    const cc = Math.cos(Math.PI*t*t/2);
+    const ss = Math.sin(Math.PI*t*t/2);
+    if(i>0){
+      const tp = (i-1)*dt;
+      const ccp = Math.cos(Math.PI*tp*tp/2);
+      const ssp = Math.sin(Math.PI*tp*tp/2);
+      C += (cc + ccp)*0.5*dt;
+      S += (ss + ssp)*0.5*dt;
+    }
+    pts.push({ x: c.x + A*C, y: c.y + A*S });
+  }
+  // rama negativa para simetría completa
+  pts.push(null);
+  C=0; S=0;
+  for(let i=0;i<=N;i++){
+    const t = i*dt;
+    const cc = Math.cos(Math.PI*t*t/2);
+    const ss = Math.sin(Math.PI*t*t/2);
+    if(i>0){
+      const tp = (i-1)*dt;
+      const ccp = Math.cos(Math.PI*tp*tp/2);
+      const ssp = Math.sin(Math.PI*tp*tp/2);
+      C += (cc + ccp)*0.5*dt;
+      S += (ss + ssp)*0.5*dt;
+    }
+    pts.push({ x: c.x - A*C, y: c.y - A*S });
+  }
+  return pts;
+}
+
+function genEvolvente(){
+  const {R, turns} = params.evolvente;
+  const c = center();
+  const N = Math.floor(2000 * state.progress);
+  const thetaMax = turns * 2 * Math.PI;
+  const pts = [];
+  const maxR = Math.min(cv.clientWidth, cv.clientHeight)*0.46;
+  for(let i=0;i<=N;i++){
+    const t = i / 2000 * thetaMax;
+    const x = c.x + R*(Math.cos(t) + t*Math.sin(t));
+    const y = c.y + R*(Math.sin(t) - t*Math.cos(t));
+    const d = Math.hypot(x-c.x, y-c.y);
+    if(d > maxR) break;
+    pts.push({ x, y });
+  }
+  return pts;
+}
+
+// =========================================================
+// renderers especiales
+// =========================================================
+function drawEvolventeScene(){
+  drawAxes();
+  const {R} = params.evolvente;
+  const c = center();
+
+  // círculo base
+  ctx.save();
+  ctx.strokeStyle = 'rgba(108,182,255,0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4,4]);
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, R, 0, Math.PI*2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // evolvente
+  const pts = genEvolvente();
+  strokeSpiral(pts, 'var-replaced', 2);
+  // re-stroke con color final
+  ctx.save();
+  ctx.strokeStyle = '#e8b75a';
+  ctx.lineWidth = 2;
+  ctx.lineCap='round';
+  ctx.shadowColor = '#e8b75a';
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  if(pts.length>0){
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // hilo tenso al último punto: tangente al círculo
+  if(pts.length>5 && state.progress>0.02){
+    const lastT = (pts.length / 2000) * (params.evolvente.turns * 2 * Math.PI);
+    const tx = c.x + R*Math.cos(lastT);
+    const ty = c.y + R*Math.sin(lastT);
+    const end = pts[pts.length-1];
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,94,138,0.8)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([2,3]);
+    ctx.beginPath();
+    ctx.moveTo(tx, ty); ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // punto tangencia
+    ctx.fillStyle = '#ff5e8a';
+    ctx.beginPath(); ctx.arc(tx, ty, 3, 0, Math.PI*2); ctx.fill();
+    // punta del hilo
+    ctx.fillStyle = '#6fd49a';
+    ctx.beginPath(); ctx.arc(end.x, end.y, 4, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  // leyenda
+  document.getElementById('legend').innerHTML = `
+    <span><span class="swatch" style="background:#6cb6ff"></span>Círculo base</span>
+    <span><span class="swatch" style="background:#e8b75a"></span>Evolvente</span>
+    <span><span class="swatch" style="background:#ff5e8a"></span>Hilo tenso</span>
+    <span><span class="swatch" style="background:#6fd49a"></span>Punta del hilo</span>
+  `;
+}
+
+function drawVoluta(){
+  drawAxes();
+  const {ratio, quarters} = params.voluta;
+  const c = center();
+  // partimos de un radio inicial y vamos haciendo cuartos de circunferencia,
+  // cada uno con un centro desplazado y radio = ratio * radio anterior.
+  let r = Math.min(cv.clientWidth, cv.clientHeight) * 0.42;
+  // centro inicial: a la izquierda del punto de inicio
+  // ángulo de partida 0 (apunta hacia la derecha desde el primer centro)
+  let cx = c.x, cy = c.y;
+  // queremos que la voluta se enrolle hacia adentro: empezamos arriba
+  // dirección inicial: hacia la derecha. Cada cuarto rota 90°.
+  let startAngle = Math.PI; // empezamos en el lado izquierdo del primer arco
+  // calcular nº total de cuartos a dibujar según progress
+  const totalQuarters = Math.floor(quarters * state.progress);
+
+  ctx.save();
+  ctx.strokeStyle = '#e8b75a';
+  ctx.lineWidth = 2.5;
+  ctx.lineCap='round';
+  ctx.shadowColor = '#e8b75a';
+  ctx.shadowBlur = 8;
+
+  // marcaremos los centros también
+  const centers = [];
+
+  for(let q=0; q<totalQuarters; q++){
+    const endAngle = startAngle + Math.PI/2;
+    centers.push({x:cx,y:cy,r});
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, startAngle, endAngle, false);
+    ctx.stroke();
+
+    // punto final del arco
+    const ex = cx + r*Math.cos(endAngle);
+    const ey = cy + r*Math.sin(endAngle);
+
+    // nuevo radio
+    const newR = r * ratio;
+    // el nuevo centro está en la línea del radio actual, desplazado
+    // de modo que el arco siguiente continúe tangencialmente.
+    // dirección del radio final (desde centro al punto):
+    const dirX = Math.cos(endAngle);
+    const dirY = Math.sin(endAngle);
+    // el nuevo centro está hacia adentro (en la dirección opuesta al radio):
+    cx = ex - newR * dirX;
+    cy = ey - newR * dirY;
+    r = newR;
+    startAngle = endAngle;
+  }
+  ctx.restore();
+
+  // dibujar centros como pequeños puntos azules para ilustrar el método
+  ctx.save();
+  ctx.fillStyle = 'rgba(108,182,255,0.8)';
+  centers.forEach((p,i)=>{
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 2.2, 0, Math.PI*2);
+    ctx.fill();
+  });
+  // líneas guía entre centros
+  if(centers.length>1){
+    ctx.strokeStyle = 'rgba(108,182,255,0.25)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2,3]);
+    ctx.beginPath();
+    ctx.moveTo(centers[0].x, centers[0].y);
+    for(let i=1;i<centers.length;i++) ctx.lineTo(centers[i].x, centers[i].y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+
+  document.getElementById('legend').innerHTML = `
+    <span><span class="swatch" style="background:#e8b75a"></span>Arcos de circunferencia</span>
+    <span><span class="swatch" style="background:#6cb6ff"></span>Centros sucesivos</span>
+  `;
+}
+
+// =========================================================
+// render principal
+// =========================================================
+function render(){
+  clearStage();
+  if(state.current !== 'voluta' && state.current !== 'evolvente'){
+    drawAxes();
+  }
+
+  let pts = [];
+  let color = '#e8b75a';
+
+  switch(state.current){
+    case 'arquimedes':
+      pts = genArquimedes();
+      color = '#e8b75a';
+      break;
+    case 'logaritmica':
+      pts = genLogaritmica();
+      color = '#6fd49a';
+      break;
+    case 'fermat':
+      pts = genFermat();
+      color = '#ff5e8a';
+      break;
+    case 'euler':
+      pts = genEuler();
+      color = '#6cb6ff';
+      break;
+    case 'evolvente':
+      drawEvolventeScene();
+      return;
+    case 'voluta':
+      drawVoluta();
+      return;
+  }
+
+  // Manejar nulls (separadores entre ramas) y dibujar segmentos
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 10;
+
+  ctx.beginPath();
+  let started = false;
+  for(let i=0;i<pts.length;i++){
+    const p = pts[i];
+    if(p === null){
+      ctx.stroke();
+      ctx.beginPath();
+      started = false;
+      continue;
+    }
+    if(!started){ ctx.moveTo(p.x, p.y); started = true; }
+    else ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // punto cabeza
+  if(pts.length>0){
+    let last = pts[pts.length-1];
+    if(last === null && pts.length>1) last = pts[pts.length-2];
+    if(last){
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(last.x, last.y, 4, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  document.getElementById('legend').innerHTML = '';
+}
+
+// =========================================================
+// controles por pestaña
+// =========================================================
+const CONTROL_DEFS = {
+  arquimedes: [
+    { key:'a', label:'a · radio inicial', min:0, max:30, step:0.5 },
+    { key:'b', label:'b · separación entre vueltas', min:0.5, max:10, step:0.1 },
+    { key:'turns', label:'vueltas', min:1, max:12, step:1 },
+  ],
+  logaritmica: [
+    { key:'a', label:'a · escala', min:0.5, max:8, step:0.1 },
+    { key:'b', label:'b · ritmo de crecimiento', min:0.05, max:0.4, step:0.005 },
+    { key:'turns', label:'vueltas', min:1, max:10, step:1 },
+  ],
+  fermat: [
+    { key:'a', label:'a · escala', min:4, max:30, step:0.5 },
+    { key:'turns', label:'vueltas', min:1, max:14, step:1 },
+    { key:'both', label:'mostrar ambas ramas', min:0, max:1, step:1 },
+  ],
+  euler: [
+    { key:'A', label:'A · factor de escala', min:30, max:160, step:2 },
+    { key:'length', label:'longitud paramétrica', min:1, max:8, step:0.1 },
+  ],
+  evolvente: [
+    { key:'R', label:'R · radio del círculo base', min:20, max:120, step:1 },
+    { key:'turns', label:'vueltas de desenrollado', min:1, max:8, step:1 },
+  ],
+  voluta: [
+    { key:'ratio', label:'ratio entre radios sucesivos', min:0.6, max:0.95, step:0.01 },
+    { key:'quarters', label:'cuartos de vuelta', min:2, max:14, step:1 },
+  ],
+};
+
+function buildControls(id){
+  const cont = document.getElementById('controls');
+  cont.innerHTML = '';
+  const defs = CONTROL_DEFS[id];
+  defs.forEach(def=>{
+    const wrap = document.createElement('div');
+    wrap.className = 'ctrl';
+    const labelVal = (def.step >= 1) ? params[id][def.key] : Number(params[id][def.key]).toFixed(2);
+    wrap.innerHTML = `
+      <label>
+        <span>${def.label}</span>
+        <span class="val" id="val-${def.key}">${labelVal}</span>
+      </label>
+      <input type="range" min="${def.min}" max="${def.max}" step="${def.step}" value="${params[id][def.key]}" data-key="${def.key}">
+    `;
+    cont.appendChild(wrap);
+    const input = wrap.querySelector('input');
+    input.addEventListener('input', e=>{
+      const v = parseFloat(e.target.value);
+      params[id][def.key] = v;
+      const display = (def.step >= 1) ? v : v.toFixed(2);
+      document.getElementById('val-'+def.key).textContent = display;
+      render();
+    });
+  });
+}
+
+// =========================================================
+// animación
+// =========================================================
+function startAnim(){
+  state.animating = true;
+  state.progress = 0;
+  document.getElementById('animBtn').textContent = '⏸ Pausar';
+  const t0 = performance.now();
+  const DUR = 2200;
+  function step(now){
+    const t = (now - t0) / DUR;
+    state.progress = Math.min(1, t);
+    render();
+    if(state.progress < 1 && state.animating){
+      state.rafId = requestAnimationFrame(step);
+    } else {
+      state.animating = false;
+      document.getElementById('animBtn').textContent = '▶ Animar';
+    }
+  }
+  state.rafId = requestAnimationFrame(step);
+}
+function stopAnim(){
+  state.animating = false;
+  if(state.rafId) cancelAnimationFrame(state.rafId);
+  state.progress = 1;
+  document.getElementById('animBtn').textContent = '▶ Animar';
+  render();
+}
+
+document.getElementById('animBtn').addEventListener('click', ()=>{
+  if(state.animating){ stopAnim(); }
+  else startAnim();
+});
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  // restaurar defaults
+  Object.assign(params, {
+    arquimedes:  { a: 0, b: 4, turns: 6 },
+    logaritmica: { a: 2, b: 0.18, turns: 5 },
+    fermat:      { a: 14, turns: 8, both: 1 },
+    euler:       { A: 80, length: 6 },
+    evolvente:   { R: 60, turns: 4 },
+    voluta:      { ratio: 0.85, quarters: 9 },
+  });
+  buildControls(state.current);
+  stopAnim();
+});
+
+// =========================================================
+// tabs
+// =========================================================
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    const id = t.dataset.id;
+    state.current = id;
+    state.progress = 1;
+    stopAnim();
+    applyMeta(id);
+    buildControls(id);
+    render();
+  });
+});
+
+function applyMeta(id){
+  const m = META[id];
+  document.getElementById('metaName').textContent = m.name;
+  document.getElementById('metaEq').textContent   = m.eq;
+  document.getElementById('title').textContent    = m.name;
+  document.getElementById('kicker').textContent   = m.kicker;
+  document.getElementById('desc').innerHTML       = m.desc;
+  document.getElementById('info').innerHTML       = m.info;
+}
+
+// init
+fitCanvas();
+applyMeta(state.current);
+buildControls(state.current);
+render();
+// pequeña animación de entrada
+setTimeout(startAnim, 200);
+</script>
+</body>
+</html>
